@@ -79,6 +79,31 @@
       "top": "cv32e40p_register_file"
     }
   ],
+  "replay": {
+    "candidate": {
+      "defines": [],
+      "dependencies": [],
+      "include_roots": [],
+      "source": {
+        "path": "gate_idstage_default.v",
+        "sha256": "0d21dc0932e2cb08195fbcf84d39c76733360295c8e4d6214abe467389cc8b04",
+        "size_bytes": 185939
+      },
+      "top": "cv32e40p_id_stage"
+    },
+    "gold": {
+      "defines": [],
+      "dependencies": [],
+      "include_roots": [],
+      "source": {
+        "path": "gold_idstage_default.v",
+        "sha256": "875dbe8ba3cba8bff06a6fb6be65424c7dfe7f07b91b0c75a43fad9688c46d07",
+        "size_bytes": 185499
+      },
+      "top": "cv32e40p_id_stage"
+    },
+    "schema": "kairos.checked_equiv_replay_closure.v1"
+  },
   "schema": "cv32e40p_register_file_ff_equiv_induct_split_context_replay_v1",
   "scope": {
     "equivalence_grid": "register-file grid covers FPU/ZFINX tuples 00, 10, and 11",

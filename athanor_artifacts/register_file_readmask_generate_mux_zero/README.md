@@ -92,6 +92,14 @@ Activity/toggle:
 
 The next gate is independent replay/package review. No accepted public row or customer impact claim should be added until that replay gate closes.
 
+The manifest now carries a `kairos.checked_equiv_replay_closure.v1` block for
+that review. It binds the exact normalized gold and candidate parent sources,
+their byte sizes and SHA-256 digests, both top modules, and explicit ordered
+dependency/include/define inventories. These particular normalized parent
+bundles are self-contained, so all three inventories are empty. Historical
+logs remain diagnostic; Kairos must rerun the bound sources and a generated
+negative control before granting proof authority.
+
 ## Files
 
 - `gold_source.sv`, `gate_source.sv`: source-level register-file snapshots.

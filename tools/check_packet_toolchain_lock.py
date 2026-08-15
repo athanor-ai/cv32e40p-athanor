@@ -5,8 +5,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -16,6 +17,17 @@ TAXONOMY_SCHEMA = "cv32_claim_taxonomy_v1"
 ALLOWED_TAXONOMY_STATUSES = {"evidence_packet", "auxiliary_evidence_manifest"}
 NOT_CUSTOMER_READY = "not_customer_ready"
 NOT_CLAIMED = "not_claimed"
+CHECKED_EQUIV_REPLAY_SCHEMA = "kairos.checked_equiv_replay_closure.v1"
+TOP_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_$]*\Z")
+
+
+def _safe_relative(value: object) -> PurePosixPath | None:
+    if not isinstance(value, str) or not value:
+        return None
+    logical = PurePosixPath(value)
+    if logical.is_absolute() or any(part in {"", ".", ".."} for part in logical.parts):
+        return None
+    return logical
 
 
 def sha256(path: Path) -> str:
@@ -75,6 +87,92 @@ def validate_claim_taxonomy(errors: list[str], rel: Path, data: dict[str, object
             fail(errors, f"{rel}: dual-scope packets must name claim_taxonomy.local_caveat")
 
 
+def _validate_replay_artifact(
+    errors: list[str], manifest: Path, field: str, record: object
+) -> None:
+    rel = manifest.relative_to(ROOT)
+    if not isinstance(record, dict) or set(record) != {"path", "sha256", "size_bytes"}:
+        fail(errors, f"{rel}: {field} must contain exactly path, sha256, and size_bytes")
+        return
+    logical = record.get("path")
+    expected_sha = record.get("sha256")
+    expected_size = record.get("size_bytes")
+    relative = _safe_relative(logical)
+    if relative is None:
+        fail(errors, f"{rel}: {field}.path must be a confined relative path")
+        return
+    artifact = manifest.parent.joinpath(*relative.parts)
+    try:
+        cursor = manifest.parent
+        for part in relative.parts:
+            cursor /= part
+            if cursor.is_symlink():
+                fail(errors, f"{rel}: {field}.path must not traverse symlinks")
+                return
+        resolved = artifact.resolve(strict=True)
+        resolved.relative_to(manifest.parent.resolve())
+    except (OSError, ValueError):
+        fail(errors, f"{rel}: {field}.path does not resolve inside the packet")
+        return
+    if artifact.is_symlink() or not resolved.is_file():
+        fail(errors, f"{rel}: {field}.path must name a regular non-symlink file")
+        return
+    actual_size = resolved.stat().st_size
+    if not isinstance(expected_size, int) or isinstance(expected_size, bool) or expected_size != actual_size:
+        fail(errors, f"{rel}: {field}.size_bytes does not match the packet artifact")
+    if not isinstance(expected_sha, str) or expected_sha != sha256(resolved):
+        fail(errors, f"{rel}: {field}.sha256 does not match the packet artifact")
+
+
+def validate_checked_equiv_replay(
+    errors: list[str], manifest: Path, data: dict[str, object]
+) -> None:
+    replay = data.get("replay")
+    if replay is None:
+        return
+    rel = manifest.relative_to(ROOT)
+    if not isinstance(replay, dict) or set(replay) != {"schema", "gold", "candidate"}:
+        fail(errors, f"{rel}: replay must contain exactly schema, gold, and candidate")
+        return
+    if replay.get("schema") != CHECKED_EQUIV_REPLAY_SCHEMA:
+        fail(errors, f"{rel}: replay.schema must be {CHECKED_EQUIV_REPLAY_SCHEMA!r}")
+    for role_name in ("gold", "candidate"):
+        role = replay.get(role_name)
+        if not isinstance(role, dict) or set(role) != {
+            "source",
+            "dependencies",
+            "include_roots",
+            "defines",
+            "top",
+        }:
+            fail(errors, f"{rel}: replay.{role_name} has an invalid closure shape")
+            continue
+        _validate_replay_artifact(errors, manifest, f"replay.{role_name}.source", role["source"])
+        dependencies = role["dependencies"]
+        if not isinstance(dependencies, list):
+            fail(errors, f"{rel}: replay.{role_name}.dependencies must be ordered JSON array")
+        else:
+            for index, dependency in enumerate(dependencies):
+                _validate_replay_artifact(
+                    errors,
+                    manifest,
+                    f"replay.{role_name}.dependencies[{index}]",
+                    dependency,
+                )
+        include_roots = role["include_roots"]
+        if not isinstance(include_roots, list) or not all(
+            _safe_relative(item) is not None
+            for item in include_roots
+        ):
+            fail(errors, f"{rel}: replay.{role_name}.include_roots must be relative strings")
+        defines = role["defines"]
+        if not isinstance(defines, list) or not all(isinstance(item, str) and item for item in defines):
+            fail(errors, f"{rel}: replay.{role_name}.defines must be non-empty strings")
+        top = role["top"]
+        if not isinstance(top, str) or TOP_RE.fullmatch(top) is None:
+            fail(errors, f"{rel}: replay.{role_name}.top must be a canonical module name")
+
+
 def main() -> int:
     errors: list[str] = []
     lock = json.loads(LOCK_PATH.read_text())
@@ -116,6 +214,7 @@ def main() -> int:
                 fail(errors, f"{rel}: toolchain_lock.installable_release_tag must be {installable_tag!r}")
 
         validate_claim_taxonomy(errors, rel, data)
+        validate_checked_equiv_replay(errors, manifest, data)
 
     if errors:
         for error in errors:
