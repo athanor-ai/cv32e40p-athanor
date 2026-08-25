@@ -90,7 +90,9 @@ Activity/toggle:
 
 `default_split_context_area_timing_equiv_activity_positive_needs_independent_replay`
 
-The next gate is independent replay/package review. No accepted public row or customer impact claim should be added until that replay gate closes.
+Independent replay now passes on the proposed clean-Kairos #99/#100 stack. No
+accepted public row or customer impact claim should be added until those PRs
+merge and the remaining package/review gates close.
 
 The manifest now carries a `kairos.checked_equiv_replay_closure.v1` block for
 that review. It binds the exact normalized gold and candidate parent sources,
@@ -100,11 +102,15 @@ bundles are self-contained, so all three inventories are empty. Historical
 logs remain diagnostic; Kairos must rerun the bound sources and a generated
 negative control before granting proof authority.
 
-This packet supplies the producer half of that contract. The consumer currently
-exists only in legacy athanor-kairos #5903; clean Kairos does not yet accept
-this manifest as direct `kairos verify` input. Until that consumer is ported,
-the packet remains non-customer-ready and the clean-Kairos replay claim is
-unavailable.
+This packet supplies the producer half of that contract. Clean Kairos #99 binds
+the positive and negative-control execution facts in Rust, and #100 adds direct
+`kairos verify` intake and execution. A real replay of this packet on that stack
+returned `proved`, `unbounded`, scope
+`module_checked_equivalence_evidence`, with `negative_control_bite=true`
+(positive leg approximately 19.52 seconds; control approximately 12.27
+seconds). The packet remains non-customer-ready until those PRs merge and the
+independent package/review gate closes; this result is evidence for the proposed
+stack, not a claim about current clean-Kairos main.
 
 ## Files
 
