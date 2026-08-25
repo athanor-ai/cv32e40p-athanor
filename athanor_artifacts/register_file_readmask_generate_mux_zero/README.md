@@ -100,6 +100,12 @@ bundles are self-contained, so all three inventories are empty. Historical
 logs remain diagnostic; Kairos must rerun the bound sources and a generated
 negative control before granting proof authority.
 
+This packet supplies the producer half of that contract. The consumer currently
+exists only in legacy athanor-kairos #5903; clean Kairos does not yet accept
+this manifest as direct `kairos verify` input. Until that consumer is ported,
+the packet remains non-customer-ready and the clean-Kairos replay claim is
+unavailable.
+
 ## Files
 
 - `gold_source.sv`, `gate_source.sv`: source-level register-file snapshots.
